@@ -86,8 +86,17 @@ auto Engine::crack(const CrackConfig &cfg) -> std::expected<CrackResult, CrackEr
         }
     }();
 
-    Progress progress(H::name(), attack_name, thread_count, total_estimate, pool.state().found,
-                      pool.state().tested_count);
+    std::string_view hash_selection = "(explicit selection)";
+    if (cfg.hash_type == "auto") {
+        hash_selection = "(automatic by digest length)";
+        if (H::name() == "SHA256") {
+            hash_selection = "(automatic guess, ambiguous with SHA3-256)";
+        } else if (H::name() == "SHA512") {
+            hash_selection = "(automatic guess, ambiguous with SHA3-512)";
+        }
+    }
+    Progress progress(H::name(), attack_name, thread_count, total_estimate, hash_selection,
+                      pool.state().found, pool.state().tested_count);
 
     if (Progress::is_tty()) {
         progress.print_banner();

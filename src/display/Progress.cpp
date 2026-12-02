@@ -36,9 +36,11 @@ Connects to:
 #include <unistd.h>
 
 Progress::Progress(std::string_view algorithm, std::string_view attack_mode, unsigned thread_count,
-                   std::size_t total_candidates, const std::atomic<bool> &found,
+                   std::size_t total_candidates, std::string_view hash_selection,
+                   const std::atomic<bool> &found,
                    const std::atomic<std::size_t> &tested)
-    : algorithm_(algorithm), attack_mode_(attack_mode), thread_count_(thread_count),
+    : algorithm_(algorithm), attack_mode_(attack_mode), hash_selection_(hash_selection),
+      thread_count_(thread_count),
       total_(total_candidates), found_(found), tested_(tested),
       start_time_(std::chrono::steady_clock::now()) {}
 
@@ -115,14 +117,16 @@ void Progress::print_banner() const {
 
     auto line1 =
         std::format("  {}  {}  v{}", config::APP_NAME, config::box::VERTICAL, config::VERSION);
-    auto line2 = std::format("  {} {} {} {} {} threads", config::box::VERTICAL, algorithm_,
-                             config::box::VERTICAL, attack_mode_, thread_count_);
+    auto line2 = std::format("  {} {}", algorithm_, hash_selection_);
+    auto line3 = std::format("  {} {} threads", attack_mode_, thread_count_);
 
     std::println("{}{}{}{}{}", config::color::CYAN, config::box::TOP_LEFT, top_border,
                  config::box::TOP_RIGHT, config::color::RESET);
     std::println("{}{} {:<{}}{}{}", config::color::CYAN, config::box::VERTICAL, line1,
                  inner_width - 1, config::box::VERTICAL, config::color::RESET);
     std::println("{}{} {:<{}}{}{}", config::color::CYAN, config::box::VERTICAL, line2,
+                 inner_width - 1, config::box::VERTICAL, config::color::RESET);
+    std::println("{}{} {:<{}}{}{}", config::color::CYAN, config::box::VERTICAL, line3,
                  inner_width - 1, config::box::VERTICAL, config::color::RESET);
     std::println("{}{}{}{}{}", config::color::CYAN, config::box::BOTTOM_LEFT, bot_border,
                  config::box::BOTTOM_RIGHT, config::color::RESET);
