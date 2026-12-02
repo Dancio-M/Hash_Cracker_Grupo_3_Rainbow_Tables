@@ -4,7 +4,8 @@ HashDetector.cpp
 
 Hash algorithm selection by hex digest length and digest normalization
 
-Validates hexadecimal input and selects an algorithm by digest length.
+Length-based detection keeps SHA-256 and SHA-512 as defaults for digests
+with the same length as SHA-3. Explicit selection resolves the ambiguity.
 
 Key exports:
   HashDetector::detect    - Returns a default HashType for the hex length

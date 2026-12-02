@@ -33,14 +33,17 @@ Connects to:
 #include "src/hash/SHA512Hasher.hpp"
 #include "src/rainbow/RainbowTable.hpp"
 #include <algorithm>
+#include <array>
 #include <boost/program_options.hpp>
 #include <chrono>
 #include <cstdio>
 #include <exception>
 #include <expected>
 #include <iostream>
+#include <optional>
 #include <print>
 #include <string>
+#include <utility>
 
 namespace po = boost::program_options;
 
@@ -92,8 +95,26 @@ static auto dispatch_hasher(HashType type, const CrackConfig &cfg)
             return dispatch_attack<SHA256Hasher>(cfg);
         case HashType::SHA512:
             return dispatch_attack<SHA512Hasher>(cfg);
+        case HashType::SHA3_256:
+            return dispatch_attack<SHA3_256Hasher>(cfg);
+        case HashType::SHA3_512:
+            return dispatch_attack<SHA3_512Hasher>(cfg);
     }
     return std::unexpected(CrackError::UnsupportedAlgorithm);
+}
+
+static std::optional<HashType> parse_hash_type(std::string_view type) {
+    constexpr std::array<std::pair<std::string_view, HashType>, 6> types{{
+        {"md5", HashType::MD5}, {"sha1", HashType::SHA1}, {"sha256", HashType::SHA256},
+        {"sha512", HashType::SHA512}, {"sha3-256", HashType::SHA3_256},
+        {"sha3-512", HashType::SHA3_512},
+    }};
+    for (auto [name, algorithm] : types) {
+        if (type == name) {
+            return algorithm;
+        }
+    }
+    return std::nullopt;
 }
 
 static bool supplied(const po::variables_map &vm, const char *name) {
@@ -241,7 +262,7 @@ int main(int argc, char *argv[]) {
     desc.add_options()("help,h", "Show help message")("hash", po::value<std::string>(),
                                                       "Target hash to crack")(
         "type", po::value<std::string>()->default_value("auto"),
-        "Hash type: md5, sha1, sha256, sha512, auto")(
+        "Hash type: md5, sha1, sha256, sha512, sha3-256, sha3-512, auto")(
         "wordlist,w", po::value<std::string>(), "Path to wordlist file")(
         "bruteforce,b", "Use brute-force attack mode")(
         "charset", po::value<std::string>()->default_value("lower,digits"),
@@ -340,14 +361,8 @@ int main(int argc, char *argv[]) {
             return 1;
         }
         hash_type = *detected;
-    } else if (cfg.hash_type == "md5") {
-        hash_type = HashType::MD5;
-    } else if (cfg.hash_type == "sha1") {
-        hash_type = HashType::SHA1;
-    } else if (cfg.hash_type == "sha256") {
-        hash_type = HashType::SHA256;
-    } else if (cfg.hash_type == "sha512") {
-        hash_type = HashType::SHA512;
+    } else if (auto explicit_type = parse_hash_type(cfg.hash_type)) {
+        hash_type = *explicit_type;
     } else {
         std::println(stderr, "Error: Unknown hash type '{}'", cfg.hash_type);
         return 1;
