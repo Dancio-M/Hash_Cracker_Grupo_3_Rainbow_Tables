@@ -23,7 +23,8 @@ struct CrackResult;
 class Progress {
   public:
     Progress(std::string_view algorithm, std::string_view attack_mode, unsigned thread_count,
-             std::size_t total_candidates, const std::atomic<bool> &found,
+             std::size_t total_candidates, std::string_view hash_selection,
+             const std::atomic<bool> &found,
              const std::atomic<std::size_t> &tested);
 
     void print_banner() const;
@@ -35,6 +36,7 @@ class Progress {
   private:
     std::string algorithm_;
     std::string attack_mode_;
+    std::string hash_selection_;
     unsigned thread_count_;
     std::size_t total_;
     const std::atomic<bool> &found_;

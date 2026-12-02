@@ -6,7 +6,7 @@ Tests for brute-force keyspace generation and thread partitioning
 
 Verifies single-char generation, multi-length enumeration up to
 max_length, correct keyspace total (sum of charset^len), and that
-splitting across two threads produces the same combined set without
+splitting across multiple threads produces the same combined set without
 duplicates or gaps.
 
 Connects to:
@@ -39,16 +39,23 @@ TEST(BruteForceAttackTest, GeneratesUpToMaxLength) {
 }
 
 TEST(BruteForceAttackTest, PartitionsKeyspace) {
-    BruteForceAttack p0("ab", 2, 0, 2);
-    BruteForceAttack p1("ab", 2, 1, 2);
-    std::set<std::string> all;
-    while (auto c = p0.next()) {
-        all.insert(*c);
+    BruteForceAttack serial("abc", 3, 0, 1);
+    std::set<std::string> expected;
+    while (auto candidate = serial.next()) {
+        expected.insert(*candidate);
     }
-    while (auto c = p1.next()) {
-        all.insert(*c);
+
+    constexpr unsigned threads = 4;
+    std::set<std::string> actual;
+    for (unsigned i = 0; i < threads; ++i) {
+        BruteForceAttack shard("abc", 3, i, threads);
+        const auto expected_size = expected.size() / threads + (i < expected.size() % threads);
+        while (auto candidate = shard.next()) {
+            EXPECT_TRUE(actual.insert(*candidate).second) << *candidate;
+        }
+        EXPECT_EQ(shard.progress(), expected_size);
     }
-    EXPECT_EQ(all.size(), 6);
+    EXPECT_EQ(actual, expected);
 }
 
 TEST(BruteForceAttackTest, ReportsCorrectTotal) {

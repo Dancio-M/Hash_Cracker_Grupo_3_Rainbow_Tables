@@ -2,9 +2,9 @@
 ©AngelaMos | 2026
 test_hashers.cpp
 
-Tests for all four hash algorithm implementations against known vectors
+Tests for hash algorithm implementations against known vectors
 
-Verifies MD5, SHA-1, SHA-256, and SHA-512 against NIST/RFC test vectors
+Verifies MD5, SHA-1, SHA-256, SHA-512, and SHA-3 against NIST/RFC test vectors
 for empty string and "password". Checks static name() and digest_length()
 properties. Confirms deterministic output and non-empty results.
 
@@ -84,4 +84,12 @@ TEST(HasherTest, NeverReturnsEmpty) {
     EXPECT_FALSE(SHA1Hasher{}.hash("test").empty());
     EXPECT_FALSE(SHA256Hasher{}.hash("test").empty());
     EXPECT_FALSE(SHA512Hasher{}.hash("test").empty());
+}
+
+TEST(SHA3HasherTest, KnownVectors) {
+    EXPECT_EQ(SHA3_256Hasher{}.hash("abc"),
+              "3a985da74fe225b2045c172d6bd390bd855f086e3e9d525b46bfe24511431532");
+    EXPECT_EQ(SHA3_512Hasher{}.hash("abc"),
+              "b751850b1a57168a5693cd924b6b096e08f621827444f70d884f5d0240d2712e"
+              "10e116e9192af3c91a7ec57647e3934057340b4cf408d5a56592f8274eec53f0");
 }

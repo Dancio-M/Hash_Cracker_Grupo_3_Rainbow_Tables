@@ -6,7 +6,7 @@ Tests for memory-mapped wordlist reading and thread partitioning
 
 Loads tests/data/small_wordlist.txt (10 words) and verifies all words
 are read in order, first/last word content, correct total count,
-two-thread partitioning that covers all words without overlap, and
+multi-thread partitioning that covers all words without overlap, and
 graceful CrackError on missing files.
 
 Connects to:
@@ -16,6 +16,7 @@ Connects to:
 
 #include "src/attack/DictionaryAttack.hpp"
 #include <gtest/gtest.h>
+#include <set>
 #include <vector>
 
 TEST(DictionaryAttackTest, ReadsAllWords) {
@@ -32,19 +33,25 @@ TEST(DictionaryAttackTest, ReadsAllWords) {
 }
 
 TEST(DictionaryAttackTest, PartitionsAcrossThreads) {
-    auto p0 = DictionaryAttack::create("tests/data/small_wordlist.txt", 0, 2);
-    auto p1 = DictionaryAttack::create("tests/data/small_wordlist.txt", 1, 2);
-    ASSERT_TRUE(p0.has_value());
-    ASSERT_TRUE(p1.has_value());
+    constexpr auto path = "tests/data/small_wordlist.txt";
+    auto serial = DictionaryAttack::create(path, 0, 1);
+    ASSERT_TRUE(serial);
+    std::set<std::string> expected;
+    while (auto word = serial->next()) {
+        expected.insert(*word);
+    }
 
-    std::size_t count0 = 0, count1 = 0;
-    while (p0->next()) {
-        ++count0;
+    constexpr unsigned threads = 3;
+    std::set<std::string> actual;
+    for (unsigned i = 0; i < threads; ++i) {
+        auto shard = DictionaryAttack::create(path, i, threads);
+        ASSERT_TRUE(shard);
+        while (auto word = shard->next()) {
+            EXPECT_TRUE(actual.insert(*word).second) << *word;
+        }
+        EXPECT_EQ(shard->progress(), shard->total());
     }
-    while (p1->next()) {
-        ++count1;
-    }
-    EXPECT_EQ(count0 + count1, 10);
+    EXPECT_EQ(actual, expected);
 }
 
 TEST(DictionaryAttackTest, ReportsTotal) {

@@ -31,6 +31,7 @@ set(HASHCRACKER_SOURCES
     src/attack/DictionaryAttack.cpp
     src/attack/BruteForceAttack.cpp
     src/attack/RuleAttack.cpp
+    src/rainbow/RainbowTable.cpp
     src/rules/RuleSet.cpp
     src/threading/ThreadPool.cpp
     src/display/Progress.cpp
@@ -65,6 +66,7 @@ set(HASHCRACKER_TESTS
     tests/test_bruteforce_attack.cpp
     tests/test_rules.cpp
     tests/test_engine.cpp
+    tests/test_rainbow_table.cpp
 )
 
 add_executable(hashcracker_tests ${HASHCRACKER_TESTS})
@@ -74,4 +76,24 @@ target_link_libraries(hashcracker_tests
 include(GoogleTest)
 gtest_discover_tests(hashcracker_tests
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+)
+
+add_test(NAME rainbow_cli
+    COMMAND ${CMAKE_COMMAND}
+        -DCLI=$<TARGET_FILE:hashcracker>
+        -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/rainbow_cli
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_rainbow_cli.cmake
+)
+
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    find_program(HASHCRACKER_SCRIPT script)
+endif()
+
+add_test(NAME base_cli
+    COMMAND ${CMAKE_COMMAND}
+        -DCLI=$<TARGET_FILE:hashcracker>
+        -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/base_cli
+        -DSOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}
+        -DSCRIPT=${HASHCRACKER_SCRIPT}
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_base_cli.cmake
 )
