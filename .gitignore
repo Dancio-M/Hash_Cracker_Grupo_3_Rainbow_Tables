@@ -16,3 +16,4 @@ compile_commands.json
 *.swp
 *.swo
 .DS_Store
+cmake_test_discovery_*.json
