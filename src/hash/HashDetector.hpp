@@ -21,4 +21,6 @@ enum class HashType { MD5, SHA1, SHA256, SHA512 };
 class HashDetector {
   public:
     static std::expected<HashType, CrackError> detect(std::string_view hash);
+    static std::expected<std::string, CrackError> normalize(std::string_view hash,
+                                                           std::size_t expected_length);
 };
