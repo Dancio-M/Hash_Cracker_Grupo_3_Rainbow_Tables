@@ -5,8 +5,8 @@ main.cpp
 CLI entry point with hash type dispatch and attack mode selection
 
 Parses command-line arguments via boost::program_options and routes table
-generation, table lookup, and single-target attacks. build_charset
-assembles a brute-force character set from named
+generation, table lookup, batch dictionary scans, and single-target
+attacks. build_charset assembles a brute-force character set from named
 tokens. Table generation takes a literal alphabet instead.
 
 Connects to:
@@ -39,11 +39,14 @@ Connects to:
 #include <cstdio>
 #include <exception>
 #include <expected>
+#include <fstream>
 #include <iostream>
 #include <optional>
 #include <print>
 #include <string>
+#include <unordered_map>
 #include <utility>
+#include <vector>
 
 namespace po = boost::program_options;
 
@@ -84,23 +87,24 @@ static auto dispatch_attack(const CrackConfig &cfg) -> std::expected<CrackResult
     return Engine::crack<H, DictionaryAttack>(cfg);
 }
 
-static auto dispatch_hasher(HashType type, const CrackConfig &cfg)
-    -> std::expected<CrackResult, CrackError> {
+template <typename Action>
+static auto dispatch_hasher(HashType type, Action action) {
+    using Result = decltype(action.template operator()<MD5Hasher>());
     switch (type) {
         case HashType::MD5:
-            return dispatch_attack<MD5Hasher>(cfg);
+            return action.template operator()<MD5Hasher>();
         case HashType::SHA1:
-            return dispatch_attack<SHA1Hasher>(cfg);
+            return action.template operator()<SHA1Hasher>();
         case HashType::SHA256:
-            return dispatch_attack<SHA256Hasher>(cfg);
+            return action.template operator()<SHA256Hasher>();
         case HashType::SHA512:
-            return dispatch_attack<SHA512Hasher>(cfg);
+            return action.template operator()<SHA512Hasher>();
         case HashType::SHA3_256:
-            return dispatch_attack<SHA3_256Hasher>(cfg);
+            return action.template operator()<SHA3_256Hasher>();
         case HashType::SHA3_512:
-            return dispatch_attack<SHA3_512Hasher>(cfg);
+            return action.template operator()<SHA3_512Hasher>();
     }
-    return std::unexpected(CrackError::UnsupportedAlgorithm);
+    return Result(std::unexpected(CrackError::UnsupportedAlgorithm));
 }
 
 static std::optional<HashType> parse_hash_type(std::string_view type) {
@@ -124,6 +128,68 @@ static bool supplied(const po::variables_map &vm, const char *name) {
 template <std::size_t N>
 static bool any_supplied(const po::variables_map &vm, const char *const (&options)[N]) {
     return std::ranges::any_of(options, [&](const char *name) { return supplied(vm, name); });
+}
+
+template <Hasher H>
+static std::expected<bool, CrackError> run_batch(const std::string &path,
+                                                const std::string &wordlist) {
+    std::ifstream input(path);
+    if (!input) {
+        return std::unexpected(CrackError::FileNotFound);
+    }
+
+    std::vector<std::string> lines;
+    std::unordered_map<std::string, std::optional<std::string>> targets;
+    for (std::string line; std::getline(input, line);) {
+        if (!line.empty() && line.back() == '\r') {
+            line.pop_back();
+        }
+        auto digest = HashDetector::normalize(line, H::digest_length());
+        if (digest) {
+            targets.try_emplace(*digest);
+        }
+        lines.push_back(digest ? std::move(*digest) : std::string{});
+    }
+    if (input.bad()) {
+        return std::unexpected(CrackError::FileNotFound);
+    }
+
+    auto dictionary = DictionaryAttack::create(wordlist, 0, 1);
+    if (!dictionary) {
+        return std::unexpected(dictionary.error());
+    }
+    auto remaining = targets.size();
+    H hasher;
+    while (remaining != 0) {
+        auto word = dictionary->next();
+        if (!word) {
+            break;
+        }
+        auto digest = hasher.hash(*word);
+        if (digest.empty()) {
+            return std::unexpected(CrackError::OpenSSLError);
+        }
+        auto target = targets.find(digest);
+        if (target != targets.end() && !target->second) {
+            target->second = std::move(*word);
+            --remaining;
+        }
+    }
+
+    bool all_found = !lines.empty();
+    for (std::size_t i = 0; i < lines.size(); ++i) {
+        const auto &digest = lines[i];
+        if (digest.empty()) {
+            std::println("Line {}: INVALID HASH", i + 1);
+            all_found = false;
+        } else if (const auto &word = targets.at(digest)) {
+            std::println("Line {}: FOUND {} {}", i + 1, digest, *word);
+        } else {
+            std::println("Line {}: NOT FOUND {}", i + 1, digest);
+            all_found = false;
+        }
+    }
+    return all_found;
 }
 
 static int rainbow_failure(RainbowError error) {
@@ -277,6 +343,7 @@ int main(int argc, char *argv[]) {
         "threads,t", po::value<unsigned>()->default_value(config::DEFAULT_THREAD_COUNT),
         "Thread count (0 = auto)")("output,o", po::value<std::string>(),
                                    "Write JSON result to file")(
+        "batch", po::value<std::string>(), "File of target hashes for one dictionary pass")(
         "generate-table", po::value<std::string>(), "Write a SHA-256 rainbow table")(
         "rainbow", po::value<std::string>(), "Look up a digest using a SHA-256 rainbow table")(
         "table-charset", po::value<std::string>(), "Literal ASCII alphanumeric alphabet")(
@@ -319,6 +386,25 @@ int main(int argc, char *argv[]) {
     if (any_supplied(vm, table_parameters)) {
         std::println(stderr, "Error: Table parameters require --generate-table");
         return 2;
+    }
+
+    if (supplied(vm, "batch")) {
+        constexpr const char *unsupported[] = {"hash", "bruteforce", "charset", "max-length",
+                                               "rules", "chain-rules", "salt", "salt-position",
+                                               "threads", "output"};
+        auto type = parse_hash_type(vm["type"].as<std::string>());
+        if (!type || !supplied(vm, "wordlist") || any_supplied(vm, unsupported)) {
+            std::println(stderr, "Error: --batch requires a wordlist and an explicit hash type");
+            return 1;
+        }
+        auto result = dispatch_hasher(*type, [&]<Hasher H> {
+            return run_batch<H>(vm["batch"].as<std::string>(), vm["wordlist"].as<std::string>());
+        });
+        if (!result) {
+            std::println(stderr, "Error: {}", crack_error_message(result.error()));
+            return 1;
+        }
+        return *result ? 0 : 1;
     }
 
     if (!vm.count("hash")) {
@@ -368,7 +454,7 @@ int main(int argc, char *argv[]) {
         return 1;
     }
 
-    auto result = dispatch_hasher(hash_type, cfg);
+    auto result = dispatch_hasher(hash_type, [&]<Hasher H> { return dispatch_attack<H>(cfg); });
 
     if (result.has_value() && !cfg.output_path.empty()) {
         write_json_result(cfg.output_path, *result);

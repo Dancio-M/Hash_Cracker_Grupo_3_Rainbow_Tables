@@ -29,11 +29,10 @@ check(2 "Table modes require SHA-256" --rainbow "${table}" --hash "${edd}" --typ
 check(2 "Table modes require SHA-256" --rainbow "${table}" --hash "${edd}" --type sha3-256)
 check(2 "Error:" --rainbow "${table}" --hash "${edd}" --chain-count 32)
 check(2 "Error:" --rainbow "${table}" --generate-table "${table}")
-foreach(conflict IN ITEMS "--salt=x" "--salt-position=prepend"
+foreach(conflict IN ITEMS "--salt=x" "--salt-position=prepend" "--batch=targets.txt"
     "--wordlist=words.txt" "--bruteforce" "--rules" "--chain-rules" "--charset=lower")
     check(2 "omit attack options" --rainbow "${table}" --hash "${edd}" "${conflict}")
 endforeach()
-check(2 "Error:" --rainbow "${table}" --hash "${edd}" --batch=targets.txt)
 check(2 "Could not read rainbow table" --rainbow "${WORK_DIR}/missing.rt" --hash "${edd}")
 check(2 "Could not write rainbow table" --generate-table "${WORK_DIR}/missing/table.rt" ${params})
 file(WRITE "${WORK_DIR}/bad.rt" "bad table\n")
