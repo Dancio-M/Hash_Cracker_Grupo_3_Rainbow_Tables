@@ -52,12 +52,12 @@ Construir uma ferramenta multi-threaded de quebra de hashes que suporta ataques 
 
 ## ✅ Definition of Done
 
-- [ ] Compila com CMake e CCache sem erros
-- [ ] `hashcracker --hash <hash> --wordlist <file>` quebra hashes de demonstração
-- [ ] Ataques de dicionário, brute force e regras funcionam
-- [ ] Multi-threading com particionamento de trabalho sem contenção
-- [ ] Testes automatizados passam
-- [ ] Completar os desafios definidos no MVP (Desafios 1–3) em `learn/04-CHALLENGES.md`
+- [x] Compila com CMake e CCache sem erros
+- [x] `hashcracker --hash <hash> --wordlist <file>` quebra hashes de demonstração
+- [x] Ataques de dicionário, brute force e regras funcionam
+- [x] Multi-threading com particionamento de trabalho sem contenção
+- [x] Testes automatizados passam
+- [x] Completar os desafios definidos no MVP (Desafios 1–3) em `learn/04-CHALLENGES.md`
 
 ## 🧪 Validation
 
@@ -70,6 +70,8 @@ hashcracker --hash 5e884898da28047151d0e56f8dc6292773603d0d6aabbdd62a11ef721d154
 Teste com os [hashes de demonstração](#hashes-de-demonstração) abaixo.
 
 ## 🎬 Demo
+
+A demonstração do Grupo 3 registra a build, os testes e a cobertura observada da rainbow table. [DEMO.md](DEMO.md#desafio-7--rainbow-table-de-sha-256)
 
 Execute a ferramenta com os hashes de demonstração e explique:
 

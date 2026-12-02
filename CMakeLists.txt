@@ -84,3 +84,16 @@ add_test(NAME rainbow_cli
         -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/rainbow_cli
         -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_rainbow_cli.cmake
 )
+
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    find_program(HASHCRACKER_SCRIPT script)
+endif()
+
+add_test(NAME base_cli
+    COMMAND ${CMAKE_COMMAND}
+        -DCLI=$<TARGET_FILE:hashcracker>
+        -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/base_cli
+        -DSOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}
+        -DSCRIPT=${HASHCRACKER_SCRIPT}
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_base_cli.cmake
+)

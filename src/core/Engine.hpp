@@ -55,6 +55,9 @@ auto Engine::crack(const CrackConfig &cfg) -> std::expected<CrackResult, CrackEr
     unsigned thread_count =
         cfg.thread_count > 0 ? cfg.thread_count : std::thread::hardware_concurrency();
 
+    if (thread_count == 0) {
+        thread_count = 1;
+    }
     ThreadPool pool(thread_count);
 
     auto attack_name = [&]() -> std::string_view {
@@ -152,13 +155,12 @@ auto Engine::crack(const CrackConfig &cfg) -> std::expected<CrackResult, CrackEr
                 }
             }
 
+            ++local_count;
             if (hasher.hash(to_hash) == cfg.target_hash) {
-                state.tested_count.fetch_add(local_count, std::memory_order_relaxed);
                 state.set_result(std::move(*candidate));
                 break;
             }
 
-            ++local_count;
             if ((local_count & 0x3FF) == 0) {
                 state.tested_count.fetch_add(local_count, std::memory_order_relaxed);
                 local_count = 0;

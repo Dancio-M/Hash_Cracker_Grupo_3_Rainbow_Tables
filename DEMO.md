@@ -62,6 +62,39 @@ cli="$PWD/build/hashcracker"
 demo_dir=$(mktemp -d)
 ```
 
+#### Base comum
+
+Mostre o dicionário do README, a geração de candidatos em força bruta e as mutações de regras. Os testes de particionamento verificam que as fatias, juntas, cobrem o mesmo conjunto da execução serial e que cada candidato pertence a uma só fatia.
+
+```bash
+password=5e884898da28047151d0e56f8dc6292773603d0d6aabbdd62a11ef721d1542d8
+"$cli" --hash "$password" --wordlist wordlists/10k-most-common.txt --threads 4
+"$cli" --hash 2c3a4249d77070058649dbd822dcaf7957586fce428cfb2ca88b94741eda8b07 \
+  --bruteforce --charset lower,digits --max-length 2 --threads 3
+"$cli" --hash 19513fdc9da4fb72a4a05eb66917548d3c90ff94d5419e1f2363eea89dfee1dd \
+  --wordlist tests/data/small_wordlist.txt --rules --chain-rules --threads 3
+```
+
+Os resultados são `password`, `a2` e `Password1`. Em um terminal interativo, compare a seleção automática ambígua do primeiro comando com a seleção explícita abaixo. Uma busca maior deixa a barra de progresso visível por mais tempo. O último comando se esgota com código 1.
+
+```bash
+"$cli" --type sha3-256 --hash c0067d4af4e87f00dbac63b6156828237059172d1bbeac67427345d6a9fda484 \
+  --wordlist tests/data/small_wordlist.txt
+"$cli" --type sha3-512 \
+  --hash e9a75486736a550af4fea861e2378305c4a555a05094dee1dca2f68afea49cc3a50e8de6ea131ea521311f4d6fb054a146e8282f8e35ff2e6368c1a62e909716 \
+  --wordlist tests/data/small_wordlist.txt
+"$cli" --type sha256 --bruteforce --charset lower --max-length 4 --threads 4 \
+  --hash ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+```
+
+No lote, a ferramenta percorre o dicionário uma vez para todos os alvos. Ela informa o resultado de cada linha na ordem do arquivo. Um alvo ausente ou uma linha inválida faz o lote retornar 1.
+
+```bash
+printf '%s\n' "$password" 3cbdbe4ce19f8a30126472416497822f79d1e3c4885ba6aad6e90ad2eaf45c2b \
+  'linha-invalida' > "$demo_dir/targets.txt"
+"$cli" --batch "$demo_dir/targets.txt" --type sha256 --wordlist tests/data/small_wordlist.txt
+```
+
 #### Uma cadeia real da tabela
 
 ```text
@@ -90,7 +123,7 @@ wc -c < "$table"
 
 #### Resultado medido
 
-Build Release no Linux com GCC 14.2, CMake 3.31.6 e ccache 4.11.2. A geração até a gravação levou **1,776 ms** e publicou um arquivo de **355 bytes**. Cada linha abaixo corresponde a um novo processo.
+Build Release no Linux com GCC 14.2, CMake 3.31.6 e ccache 4.11.2. Os 47 testes passaram. A geração até a gravação levou **1,776 ms** e publicou um arquivo de **355 bytes**. Cada linha abaixo corresponde a um novo processo.
 
 | Alvo | Saída | Código | Carregamento (ms) | Consulta (ms) |
 | --- | --- | ---: | ---: | ---: |
